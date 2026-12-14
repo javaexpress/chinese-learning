@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Little Panda Chinese 🐼 - Kids Learning App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka for playful rounded kid-friendly UI & Noto Sans SC/TC for crystal-clear Chinese characters -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@700;900&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js for cheerful synthesized sound effects (no external audio files needed) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #FFF9EB;
+            background-image: radial-gradient(#FDE68A 2px, transparent 2px);
+            background-size: 32px 32px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        .font-chinese-sc {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        .font-chinese-tc {
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+        /* Chunky 3D tactile kid buttons */
+        .btn-chunky {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+        }
+        .btn-chunky:active {
+            transform: translateY(4px) scale(0.97);
+        }
+        /* Bounce & Pop Animations */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.06); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-6deg); }
+            75% { transform: rotate(6deg); }
+        }
+        .animate-wiggle {
+            animation: wiggle 0.4s ease-in-out;
+        }
+        /* Confetti particles */
+        .confetti-piece {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            pointer-events: none;
+            z-index: 100;
+            animation: confettiFall 1.6s ease-out forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; }
+        }
+        /* Tracing Canvas Grid Lines (Tian Zi Ge) */
+        .tian-zi-ge {
+            background-color: #FFFFFF;
+            background-image:
+                linear-gradient(to right, transparent 49.5%, #FCA5A5 49.5%, #FCA5A5 50.5%, transparent 50.5%),
+                linear-gradient(to bottom, transparent 49.5%, #FCA5A5 49.5%, #FCA5A5 50.5%, transparent 50.5%);
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- Top Kid-Friendly Header -->
+    <header class="w-full max-w-5xl mx-auto px-3 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
+        <!-- Brand & Panda Mascot -->
+        <div class="flex items-center gap-2 bg-white px-4 py-2 rounded-3xl shadow-md border-b-4 border-amber-200">
+            <span class="text-3xl sm:text-4xl cursor-pointer hover:scale-110 transition-transform" onclick="speakMascotGreeting()" title="Tap Panda!">🐼</span>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-bold text-amber-600 leading-tight">Little Panda</h1>
+                <p class="text-xs font-semibold text-slate-400 hidden sm:block">Learn Chinese! 学中文</p>
+            </div>
+        </div>
+
+        <!-- Star Counter & Language Toggle -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Star Counter -->
+            <div class="flex items-center gap-1.5 bg-yellow-300 px-3.5 py-2 rounded-3xl shadow-md border-b-4 border-yellow-500">
+                <span class="text-2xl">⭐</span>
+                <span id="star-count" class="text-xl sm:text-2xl font-bold text-amber-900">0</span>
+            </div>
+
+            <!-- Dialect & Script Settings Pill (Simple 1-tap toggles) -->
+            <button id="toggle-dialect-btn" onclick="toggleDialect()" class="btn-chunky bg-sky-400 hover:bg-sky-500 text-white font-bold px-3.5 py-2 rounded-3xl shadow-md border-b-4 border-sky-600 text-sm sm:text-base flex items-center gap-1.5" title="Switch Mandarin / Cantonese">
+                <span>🗣️</span>
+                <span id="dialect-label">Mandarin</span>
+            </button>
+
+            <button id="toggle-script-btn" onclick="toggleScript()" class="btn-chunky bg-emerald-400 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-3xl shadow-md border-b-4 border-emerald-600 text-sm sm:text-base" title="Switch Simplified / Traditional Characters">
+                <span id="script-label">简体</span>
+            </button>
+
+            <!-- Free Hosting Info Button for Parents -->
+            <button onclick="openHostingModal()" class="btn-chunky bg-purple-100 hover:bg-purple-200 text-purple-700 font-bold p-2.5 rounded-full shadow-sm border-b-2 border-purple-300 text-sm" title="Parents: Free Hosting Guide">
+                💡
+            </button>
+        </div>
+    </header>
+
+    <!-- Big Colorful Mode Navigation Tabs -->
+    <nav class="w-full max-w-4xl mx-auto px-3 py-2">
+        <div class="grid grid-cols-3 gap-2 sm:gap-4">
+            <button onclick="switchMode('cards')" id="tab-cards" class="btn-chunky py-3 sm:py-4 px-2 rounded-3xl font-bold text-base sm:text-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 shadow-md border-b-4 bg-orange-400 text-white border-orange-600">
+                <span class="text-2xl sm:text-3xl">🃏</span>
+                <span>Learn Cards</span>
+            </button>
+            <button onclick="switchMode('game')" id="tab-game" class="btn-chunky py-3 sm:py-4 px-2 rounded-3xl font-bold text-base sm:text-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 shadow-md border-b-4 bg-white text-slate-600 border-slate-300">
+                <span class="text-2xl sm:text-3xl">🎯</span>
+                <span>Play Game</span>
+            </button>
+            <button onclick="switchMode('trace')" id="tab-trace" class="btn-chunky py-3 sm:py-4 px-2 rounded-3xl font-bold text-base sm:text-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 shadow-md border-b-4 bg-white text-slate-600 border-slate-300">
+                <span class="text-2xl sm:text-3xl">🖌️</span>
+                <span>Draw & Trace</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-3 pb-8 pt-2 flex flex-col">
+
+        <!-- =========================================================
+             MODE 1: INTERACTIVE FLASHCARDS
+             ========================================================= -->
+        <section id="view-cards" class="flex-1 flex flex-col gap-4 animate-pop">
+            <!-- Category Selector Pills -->
+            <div id="category-bar" class="flex flex-wrap justify-center gap-2">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Big Interactive Flashcard Stage -->
+            <div class="flex-1 flex flex-col items-center justify-center my-1">
+                <div id="flashcard" onclick="playCurrentCardAudio()" class="btn-chunky w-full max-w-md bg-white rounded-[2.5rem] p-6 sm:p-8 shadow-xl border-4 border-amber-300 border-b-8 flex flex-col items-center text-center cursor-pointer relative">
+                    
+                    <!-- Card Counter Pill -->
+                    <div class="w-full flex justify-between items-center mb-2">
+                        <span id="card-category-badge" class="bg-amber-100 text-amber-800 text-xs sm:text-sm font-bold px-3 py-1 rounded-full">Animals</span>
+                        <span id="card-progress" class="text-slate-400 font-bold text-sm">1 / 8</span>
+                    </div>
+
+                    <!-- Giant Cute Emoji Illustration -->
+                    <div id="card-emoji" class="text-7xl sm:text-8xl my-3 transform transition-transform hover:scale-110">🐼</div>
+
+                    <!-- Giant Chinese Character -->
+                    <div id="card-hanzi" class="text-6xl sm:text-7xl font-black text-slate-800 my-2 tracking-wide font-chinese-sc">熊猫</div>
+
+                    <!-- Pinyin / Jyutping Pronunciation -->
+                    <div id="card-romanization" class="text-2xl sm:text-3xl font-bold text-orange-500 mt-1">xióng māo</div>
+
+                    <!-- English Meaning -->
+                    <div id="card-english" class="text-xl sm:text-2xl font-bold text-slate-500 mt-1">Panda</div>
+
+                    <!-- Big Listen Button -->
+                    <button onclick="event.stopPropagation(); playCurrentCardAudio()" class="btn-chunky mt-5 bg-sky-400 hover:bg-sky-500 text-white font-bold text-lg sm:text-xl px-8 py-3.5 rounded-full shadow-lg border-b-4 border-sky-600 flex items-center gap-2">
+                        <span class="text-2xl">🔊</span>
+                        <span>Listen!</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Big Left / Right Navigation Controls -->
+            <div class="flex items-center justify-center gap-4 sm:gap-8 mt-1">
+                <button onclick="prevCard()" class="btn-chunky bg-white hover:bg-amber-50 text-slate-700 font-bold text-xl sm:text-2xl px-6 sm:px-8 py-4 rounded-3xl shadow-md border-2 border-slate-200 border-b-4 flex items-center gap-2">
+                    <span>⬅️</span>
+                    <span>Back</span>
+                </button>
+                <button onclick="nextCard()" class="btn-chunky bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-xl sm:text-2xl px-6 sm:px-8 py-4 rounded-3xl shadow-md border-b-4 border-amber-600 flex items-center gap-2">
+                    <span>Next</span>
+                    <span>➡️</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             MODE 2: LISTEN & MATCH MINI-GAME
+             ========================================================= -->
+        <section id="view-game" class="hidden flex-1 flex flex-col items-center justify-between gap-4 animate-pop">
+            <!-- Prompt Banner -->
+            <div class="w-full max-w-xl bg-white rounded-3xl p-4 sm:p-6 shadow-lg border-4 border-sky-200 border-b-8 text-center flex flex-col items-center">
+                <p class="text-sm sm:text-base font-bold text-sky-500 uppercase tracking-wider mb-1">Tap the Speaker & Find the Picture!</p>
+                
+                <div class="flex items-center justify-center gap-3 sm:gap-5 my-2">
+                    <button onclick="speakGameTarget()" class="btn-chunky bg-sky-400 hover:bg-sky-500 text-white p-4 sm:p-5 rounded-full shadow-lg border-b-4 border-sky-600 text-3xl sm:text-4xl">
+                        🔊
+                    </button>
+                    <div class="text-left">
+                        <div id="game-target-hanzi" class="text-4xl sm:text-5xl font-black text-slate-800 font-chinese-sc">苹果</div>
+                        <div id="game-target-roman" class="text-xl sm:text-2xl font-bold text-orange-500">píng guǒ</div>
+                    </div>
+                </div>
+
+                <!-- Encouraging Feedback Banner -->
+                <div id="game-feedback" class="h-8 flex items-center justify-center text-lg sm:text-xl font-bold text-emerald-600 mt-1">
+                    Which picture matches? 👇
+                </div>
+            </div>
+
+            <!-- 4 Big Picture Choice Cards -->
+            <div id="game-options-grid" class="w-full max-w-2xl grid grid-cols-2 gap-3 sm:gap-5 my-auto">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- =========================================================
+             MODE 3: CHARACTER TRACING CANVAS
+             ========================================================= -->
+        <section id="view-trace" class="hidden flex-1 flex flex-col items-center gap-3 animate-pop">
+            <!-- Character Selector Strip -->
+            <div id="trace-char-bar" class="flex flex-wrap justify-center gap-2 max-w-2xl">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Active Character Info + Audio -->
+            <div class="flex items-center gap-3 bg-white px-5 py-2 rounded-3xl shadow-sm border-2 border-emerald-200">
+                <span id="trace-roman" class="text-xl sm:text-2xl font-bold text-emerald-600">yī</span>
+                <span class="text-slate-300">•</span>
+                <span id="trace-meaning" class="text-lg sm:text-xl font-bold text-slate-600">One (1)</span>
+                <button onclick="speakTraceChar()" class="btn-chunky bg-emerald-400 text-white px-3 py-1.5 rounded-full text-base font-bold shadow border-b-2 border-emerald-600 ml-1">
+                    🔊 Hear
+                </button>
+            </div>
+
+            <!-- Square Tracing Board -->
+            <div class="relative w-full max-w-[340px] sm:max-w-[380px] aspect-square rounded-[2rem] shadow-xl border-4 border-emerald-400 border-b-8 overflow-hidden bg-white">
+                <!-- Background Guide Character (Non-interactive) -->
+                <div id="trace-guide-char" class="absolute inset-0 flex items-center justify-center text-[220px] sm:text-[250px] font-black text-slate-200 pointer-events-none select-none font-chinese-sc leading-none">
+                    一
+                </div>
+                <!-- Interactive Drawing Canvas -->
+                <canvas id="trace-canvas" class="tian-zi-ge w-full h-full cursor-crosshair block"></canvas>
+            </div>
+
+            <!-- Brush Colors & Clear Button -->
+            <div class="flex flex-wrap items-center justify-center gap-3 mt-1">
+                <button onclick="setBrushColor('#EF4444')" class="w-11 h-11 rounded-full bg-red-500 border-4 border-white shadow-md ring-2 ring-red-300 focus:scale-110 transition-transform" aria-label="Red Brush"></button>
+                <button onclick="setBrushColor('#3B82F6')" class="w-11 h-11 rounded-full bg-blue-500 border-4 border-white shadow-md ring-2 ring-blue-300 focus:scale-110 transition-transform" aria-label="Blue Brush"></button>
+                <button onclick="setBrushColor('#10B981')" class="w-11 h-11 rounded-full bg-emerald-500 border-4 border-white shadow-md ring-2 ring-emerald-300 focus:scale-110 transition-transform" aria-label="Green Brush"></button>
+                <button onclick="setBrushColor('#F59E0B')" class="w-11 h-11 rounded-full bg-amber-500 border-4 border-white shadow-md ring-2 ring-amber-300 focus:scale-110 transition-transform" aria-label="Orange Brush"></button>
+
+                <button onclick="clearTraceCanvas()" class="btn-chunky bg-rose-400 hover:bg-rose-500 text-white font-bold text-lg px-5 py-2.5 rounded-2xl shadow-md border-b-4 border-rose-600 flex items-center gap-1.5 ml-2">
+                    <span>🧼</span>
+                    <span>Clear</span>
+                </button>
+                <button onclick="celebrateTracing()" class="btn-chunky bg-yellow-400 hover:bg-yellow-500 text-amber-950 font-bold text-lg px-5 py-2.5 rounded-2xl shadow-md border-b-4 border-yellow-600 flex items-center gap-1.5">
+                    <span>⭐</span>
+                    <span>Done!</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =========================================================
+         PARENT MODAL: HOW TO HOST THIS WEBSITE FOR FREE
+         ========================================================= -->
+    <div id="hosting-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border-4 border-purple-300 animate-pop max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="text-xl sm:text-2xl font-bold text-purple-700 flex items-center gap-2">
+                    <span>💡</span> Free Hosting Guide for Parents
+                </h2>
+                <button onclick="closeHostingModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold w-9 h-9 rounded-full">✕</button>
+            </div>
+            <p class="text-slate-600 text-sm sm:text-base mb-4">
+                This entire app is built as a <strong>single self-contained HTML file</strong> with zero paid servers or subscriptions! You can host it online <strong>100% free forever</strong> so your child can open it on an iPad, phone, or computer:
+            </p>
+            <div class="space-y-3 text-sm sm:text-base">
+                <div class="bg-purple-50 p-3.5 rounded-2xl border border-purple-200">
+                    <div class="font-bold text-purple-900">1. Netlify Drop (Easiest — 30 Seconds, No Account Needed to Test)</div>
+                    <p class="text-slate-600 text-xs sm:text-sm mt-1">Save this code as <code class="bg-white px-1.5 py-0.5 rounded border">index.html</code>, go to <strong>app.netlify.com/drop</strong>, and drag-and-drop your file onto the page. You immediately get a free shareable link!</p>
+                </div>
+                <div class="bg-sky-50 p-3.5 rounded-2xl border border-sky-200">
+                    <div class="font-bold text-sky-900">2. GitHub Pages (Free Forever)</div>
+                    <p class="text-slate-600 text-xs sm:text-sm mt-1">Create a free GitHub repository, upload <code class="bg-white px-1.5 py-0.5 rounded border">index.html</code>, and turn on <strong>Pages</strong> in Settings.</p>
+                </div>
+                <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-200">
+                    <div class="font-bold text-amber-900">3. iPad Home Screen Tip 📱</div>
+                    <p class="text-slate-600 text-xs sm:text-sm mt-1">Open your free link in Safari on an iPad, tap <strong>Share → Add to Home Screen</strong>, and it works just like a full-screen kids app!</p>
+                </div>
+            </div>
+            <button onclick="closeHostingModal()" class="btn-chunky w-full mt-5 bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-2xl shadow border-b-4 border-purple-700">
+                Got it! Back to Learning 🐼
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. KID-FRIENDLY VOCABULARY DATA
+           Includes Simplified (sc), Traditional (tc), Mandarin Pinyin,
+           Cantonese Jyutping, Emoji Illustration, and English Meaning.
+           ===================================================================== */
+        const VOCAB_CATEGORIES = [
+            {
+                id: 'animals',
+                label: 'Animals',
+                emoji: '🐼',
+                color: 'bg-orange-400 border-orange-600',
+                items: [
+                    { sc: '熊猫', tc: '熊貓', pinyin: 'xióng māo', jyutping: 'hung4 maau1', en: 'Panda', emoji: '🐼' },
+                    { sc: '小猫', tc: '小貓', pinyin: 'xiǎo māo', jyutping: 'siu2 maau1', en: 'Cat', emoji: '🐱' },
+                    { sc: '小狗', tc: '小狗', pinyin: 'xiǎo gǒu', jyutping: 'siu2 gau2', en: 'Dog', emoji: '🐶' },
+                    { sc: '兔子', tc: '兔子', pinyin: 'tù zi', jyutping: 'tou3 zi2', en: 'Rabbit', emoji: '🐰' },
+                    { sc: '老虎', tc: '老虎', pinyin: 'lǎo hǔ', jyutping: 'lou5 fu2', en: 'Tiger', emoji: '🐯' },
+                    { sc: '大象', tc: '大象', pinyin: 'dà xiàng', jyutping: 'daai6 zoeng6', en: 'Elephant', emoji: '🐘' },
+                    { sc: '小鸟', tc: '小鳥', pinyin: 'xiǎo niǎo', jyutping: 'siu2 niu5', en: 'Bird', emoji: '🐦' },
+                    { sc: '小鱼', tc: '小魚', pinyin: 'xiǎo yú', jyutping: 'siu2 jyu2', en: 'Fish', emoji: '🐠' }
+                ]
+            },
+            {
+                id: 'numbers',
+                label: 'Numbers',
+                emoji: '🔢',
+                color: 'bg-sky-400 border-sky-600',
+                items: [
+                    { sc: '一', tc: '一', pinyin: 'yī', jyutping: 'jat1', en: 'One (1)', emoji: '1️⃣' },
+                    { sc: '二', tc: '二', pinyin: 'èr', jyutping: 'ji6', en: 'Two (2)', emoji: '2️⃣' },
+                    { sc: '三', tc: '三', pinyin: 'sān', jyutping: 'saam1', en: 'Three (3)', emoji: '3️⃣' },
+                    { sc: '四', tc: '四', pinyin: 'sì', jyutping: 'sei3', en: 'Four (4)', emoji: '4️⃣' },
+                    { sc: '五', tc: '五', pinyin: 'wǔ', jyutping: 'ng5', en: 'Five (5)', emoji: '5️⃣' },
+                    { sc: '六', tc: '六', pinyin: 'liù', jyutping: 'luk6', en: 'Six (6)', emoji: '6️⃣' },
+                    { sc: '七', tc: '七', pinyin: 'qī', jyutping: 'cat1', en: 'Seven (7)', emoji: '7️⃣' },
+                    { sc: '八', tc: '八', pinyin: 'bā', jyutping: 'baat3', en: 'Eight (8)', emoji: '8️⃣' },
+                    { sc: '九', tc: '九', pinyin: 'jiǔ', jyutping: 'gau2', en: 'Nine (9)', emoji: '9️⃣' },
+                    { sc: '十', tc: '十', pinyin: 'shí', jyutping: 'sap6', en: 'Ten (10)', emoji: '🔟' }
+                ]
+            },
+            {
+                id: 'colors',
+                label: 'Colors',
+                emoji: '🎨',
+                color: 'bg-pink-400 border-pink-600',
+                items: [
+                    { sc: '红色', tc: '紅色', pinyin: 'hóng sè', jyutping: 'hung4 sik1', en: 'Red', emoji: '🍎' },
+                    { sc: '蓝色', tc: '藍色', pinyin: 'lán sè', jyutping: 'laam4 sik1', en: 'Blue', emoji: '🐳' },
+                    { sc: '黄色', tc: '黃色', pinyin: 'huáng sè', jyutping: 'wong4 sik1', en: 'Yellow', emoji: '⭐' },
+                    { sc: '绿色', tc: '綠色', pinyin: 'lǜ sè', jyutping: 'luk6 sik1', en: 'Green', emoji: '🐸' },
+                    { sc: '橙色', tc: '橙色', pinyin: 'chéng sè', jyutping: 'caang2 sik1', en: 'Orange', emoji: '🍊' },
+                    { sc: '紫色', tc: '紫色', pinyin: 'zǐ sè', jyutping: 'zi2 sik1', en: 'Purple', emoji: '🍇' }
+                ]
+            },
+            {
+                id: 'food',
+                label: 'Yummy Food',
+                emoji: '🍓',
+                color: 'bg-emerald-400 border-emerald-600',
+                items: [
+                    { sc: '苹果', tc: '蘋果', pinyin: 'píng guǒ', jyutping: 'ping4 gwo2', en: 'Apple', emoji: '🍎' },
+                    { sc: '香蕉', tc: '香蕉', pinyin: 'xiāng jiāo', jyutping: 'hoeng1 ziu1', en: 'Banana', emoji: '🍌' },
+                    { sc: '西瓜', tc: '西瓜', pinyin: 'xī guā', jyutping: 'sai1 gwaa1', en: 'Watermelon', emoji: '🍉' },
+                    { sc: '草莓', tc: '草莓', pinyin: 'cǎo méi', jyutping: 'cou2 mui4', en: 'Strawberry', emoji: '🍓' },
+                    { sc: '米饭', tc: '米飯', pinyin: 'mǐ fàn', jyutping: 'mai5 faan6', en: 'Rice', emoji: '🍚' },
+                    { sc: '面条', tc: '麵條', pinyin: 'miàn tiáo', jyutping: 'min6 tiu4', en: 'Noodles', emoji: '🍜' }
+                ]
+            },
+            {
+                id: 'family',
+                label: 'Family',
+                emoji: '👨‍👩‍👧‍👦',
+                color: 'bg-purple-400 border-purple-600',
+                items: [
+                    { sc: '妈妈', tc: '媽媽', pinyin: 'mā ma', jyutping: 'maa1 maa1', en: 'Mommy', emoji: '👩' },
+                    { sc: '爸爸', tc: '爸爸', pinyin: 'bà ba', jyutping: 'baa4 baa1', en: 'Daddy', emoji: '👨' },
+                    { sc: '哥哥', tc: '哥哥', pinyin: 'gē ge', jyutping: 'go4 go1', en: 'Big Brother', emoji: '👦' },
+                    { sc: '姐姐', tc: '姐姐', pinyin: 'jiě jie', jyutping: 'ze4 ze1', en: 'Big Sister', emoji: '👧' },
+                    { sc: '宝宝', tc: '寶寶', pinyin: 'bǎo bao', jyutping: 'bou2 bou2', en: 'Baby', emoji: '👶' },
+                    { sc: '我爱你', tc: '我愛你', pinyin: 'wǒ ài nǐ', jyutping: 'ngo5 oi3 nei5', en: 'I Love You', emoji: '❤️' }
+                ]
+            }
+        ];
+
+        /* Basic Kid-Friendly Characters for Finger Tracing */
+        const TRACE_CHARS = [
+            { char: '一', pinyin: 'yī', jyutping: 'jat1', en: 'One (1)' },
+            { char: '二', pinyin: 'èr', jyutping: 'ji6', en: 'Two (2)' },
+            { char: '三', pinyin: 'sān', jyutping: 'saam1', en: 'Three (3)' },
+            { char: '人', pinyin: 'rén', jyutping: 'jan4', en: 'Person' },
+            { char: '大', pinyin: 'dà', jyutping: 'daai6', en: 'Big' },
+            { char: '山', pinyin: 'shān', jyutping: 'saan1', en: 'Mountain' },
+            { char: '水', pinyin: 'shuǐ', jyutping: 'seoi2', en: 'Water' },
+            { char: '火', pinyin: 'huǒ', jyutping: 'fo2', en: 'Fire' },
+            { char: '木', pinyin: 'mù', jyutping: 'muk6', en: 'Tree / Wood' },
+            { char: '日', pinyin: 'rì', jyutping: 'jat6', en: 'Sun' },
+            { char: '月', pinyin: 'yuè', jyutping: 'jyut6', en: 'Moon' }
+        ];
+
+        /* =====================================================================
+           2. APPLICATION STATE
+           ===================================================================== */
+        let state = {
+            mode: 'cards',         // 'cards' | 'game' | 'trace'
+            dialect: 'mandarin',   // 'mandarin' | 'cantonese'
+            script: 'sc',          // 'sc' (Simplified) | 'tc' (Traditional)
+            stars: 0,
+            categoryIndex: 0,
+            cardIndex: 0,
+            gameTarget: null,
+            gameOptions: [],
+            gameLocked: false,
+            traceIndex: 0,
+            brushColor: '#EF4444'
+        };
+
+        /* =====================================================================
+           3. AUDIO ENGINE (Web Speech API + Tone.js Sound Effects)
+           ===================================================================== */
+        function speakChinese(text) {
+            try {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                // zh-CN for Mandarin, zh-HK for Cantonese
+                utterance.lang = state.dialect === 'mandarin' ? 'zh-CN' : 'zh-HK';
+                // Slightly slower rate so a 6-year-old can hear tones clearly
+                utterance.rate = 0.82;
+                utterance.pitch = 1.08;
+                window.speechSynthesis.speak(utterance);
+            } catch (err) {
+                console.warn('Speech synthesis unavailable:', err);
+            }
+        }
+
+        // Cheerful chime using Tone.js
+        function playSoundEffect(type) {
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.4 }
+                }).toDestination();
+
+                const now = Tone.now();
+                if (type === 'success') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '16n', now);
+                } else if (type === 'pop') {
+                    synth.triggerAttackRelease('G5', '32n', now);
+                } else if (type === 'tryAgain') {
+                    synth.triggerAttackRelease(['E4', 'C4'], '16n', now);
+                }
+            } catch (e) {
+                // Silent fallback if audio context is blocked
+            }
+        }
+
+        function speakMascotGreeting() {
+            playSoundEffect('pop');
+            speakChinese(state.script === 'sc' ? '你好！一起学中文吧！' : '你好！一起學中文吧！');
+            spawnConfetti(14);
+        }
+
+        /* =====================================================================
+           4. STAR REWARDS & CELEBRATION CONFETTI
+           ===================================================================== */
+        function addStars(amount = 1) {
+            state.stars += amount;
+            const el = document.getElementById('star-count');
+            el.textContent = state.stars;
+            el.parentElement.classList.remove('animate-wiggle');
+            void el.parentElement.offsetWidth;
+            el.parentElement.classList.add('animate-wiggle');
+        }
+
+        function spawnConfetti(count = 28) {
+            const colors = ['#FBBF24', '#34D399', '#60A5FA', '#F472B6', '#A78BFA', '#FB923C'];
+            for (let i = 0; i < count; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.top = '-15px';
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDuration = (1.1 + Math.random() * 0.9) + 's';
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 2100);
+            }
+        }
+
+        /* =====================================================================
+           5. LANGUAGE & MODE SWITCHING
+           ===================================================================== */
+        function toggleDialect() {
+            state.dialect = state.dialect === 'mandarin' ? 'cantonese' : 'mandarin';
+            document.getElementById('dialect-label').textContent =
+                state.dialect === 'mandarin' ? 'Mandarin' : 'Cantonese';
+            playSoundEffect('pop');
+            refreshAllViews();
+        }
+
+        function toggleScript() {
+            state.script = state.script === 'sc' ? 'tc' : 'sc';
+            document.getElementById('script-label').textContent =
+                state.script === 'sc' ? '简体' : '繁體';
+            playSoundEffect('pop');
+            refreshAllViews();
+        }
+
+        function switchMode(newMode) {
+            state.mode = newMode;
+            playSoundEffect('pop');
+
+            const tabs = {
+                cards: document.getElementById('tab-cards'),
+                game: document.getElementById('tab-game'),
+                trace: document.getElementById('tab-trace')
+            };
+            const views = {
+                cards: document.getElementById('view-cards'),
+                game: document.getElementById('view-game'),
+                trace: document.getElementById('view-trace')
+            };
+
+            const activeClasses = {
+                cards: ['bg-orange-400', 'text-white', 'border-orange-600'],
+                game: ['bg-sky-400', 'text-white', 'border-sky-600'],
+                trace: ['bg-emerald-400', 'text-white', 'border-emerald-600']
+            };
+
+            Object.keys(tabs).forEach(key => {
+                const btn = tabs[key];
+                btn.className = 'btn-chunky py-3 sm:py-4 px-2 rounded-3xl font-bold text-base sm:text-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 shadow-md border-b-4 ';
+                if (key === newMode) {
+                    btn.className += activeClasses[key].join(' ');
+                    views[key].classList.remove('hidden');
+                } else {
+                    btn.className += 'bg-white text-slate-600 border-slate-300';
+                    views[key].classList.add('hidden');
+                }
+            });
+
+            if (newMode === 'game' && !state.gameTarget) {
+                setupNewGameRound();
+            }
+            if (newMode === 'trace') {
+                setTimeout(resizeTraceCanvas, 40);
+            }
+        }
+
+        function refreshAllViews() {
+            renderFlashcard();
+            if (state.gameTarget) renderGamePrompt();
+            renderTraceControls();
+        }
+
+        /* =====================================================================
+           6. FLASHCARDS LOGIC
+           ===================================================================== */
+        function renderCategoryBar() {
+            const bar = document.getElementById('category-bar');
+            bar.innerHTML = '';
+            VOCAB_CATEGORIES.forEach((cat, idx) => {
+                const isSelected = idx === state.categoryIndex;
+                const btn = document.createElement('button');
+                btn.className = `btn-chunky px-3.5 py-2 rounded-2xl font-bold text-sm sm:text-base shadow border-b-4 flex items-center gap-1.5 ${
+                    isSelected
+                        ? `${cat.color} text-white scale-105`
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
+                }`;
+                btn.innerHTML = `<span class="text-xl">${cat.emoji}</span><span>${cat.label}</span>`;
+                btn.onclick = () => {
+                    state.categoryIndex = idx;
+                    state.cardIndex = 0;
+                    playSoundEffect('pop');
+                    renderCategoryBar();
+                    renderFlashcard();
+                    playCurrentCardAudio();
+                };
+                bar.appendChild(btn);
+            });
+        }
+
+        function renderFlashcard() {
+            const cat = VOCAB_CATEGORIES[state.categoryIndex];
+            const item = cat.items[state.cardIndex];
+            const hanzi = state.script === 'sc' ? item.sc : item.tc;
+            const roman = state.dialect === 'mandarin' ? item.pinyin : item.jyutping;
+
+            document.getElementById('card-category-badge').textContent = `${cat.emoji} ${cat.label}`;
+            document.getElementById('card-progress').textContent = `${state.cardIndex + 1} / ${cat.items.length}`;
+            document.getElementById('card-emoji').textContent = item.emoji;
+
+            const hanziEl = document.getElementById('card-hanzi');
+            hanziEl.textContent = hanzi;
+            hanziEl.className = `text-6xl sm:text-7xl font-black text-slate-800 my-2 tracking-wide ${
+                state.script === 'sc' ? 'font-chinese-sc' : 'font-chinese-tc'
+            }`;
+
+            document.getElementById('card-romanization').textContent = roman;
+            document.getElementById('card-english').textContent = item.en;
+        }
+
+        function playCurrentCardAudio() {
+            const cat = VOCAB_CATEGORIES[state.categoryIndex];
+            const item = cat.items[state.cardIndex];
+            const hanzi = state.script === 'sc' ? item.sc : item.tc;
+
+            const cardEl = document.getElementById('flashcard');
+            cardEl.classList.remove('animate-wiggle');
+            void cardEl.offsetWidth;
+            cardEl.classList.add('animate-wiggle');
+
+            speakChinese(hanzi);
+        }
+
+        function nextCard() {
+            const cat = VOCAB_CATEGORIES[state.categoryIndex];
+            state.cardIndex = (state.cardIndex + 1) % cat.items.length;
+            renderFlashcard();
+            playCurrentCardAudio();
+        }
+
+        function prevCard() {
+            const cat = VOCAB_CATEGORIES[state.categoryIndex];
+            state.cardIndex = (state.cardIndex - 1 + cat.items.length) % cat.items.length;
+            renderFlashcard();
+            playCurrentCardAudio();
+        }
+
+        /* =====================================================================
+           7. LISTEN & MATCH MINI-GAME LOGIC
+           ===================================================================== */
+        function getAllVocabItems() {
+            return VOCAB_CATEGORIES.flatMap(c => c.items);
+        }
+
+        function setupNewGameRound() {
+            state.gameLocked = false;
+            const pool = getAllVocabItems();
+            // Shuffle pool and pick 4 distinct items
+            const shuffled = [...pool].sort(() => Math.random() - 0.5);
+            const choices = shuffled.slice(0, 4);
+            const target = choices[Math.floor(Math.random() * choices.length)];
+
+            state.gameOptions = choices;
+            state.gameTarget = target;
+
+            renderGamePrompt();
+            renderGameOptions();
+
+            const feedback = document.getElementById('game-feedback');
+            feedback.textContent = 'Which picture matches? 👇';
+            feedback.className = 'h-8 flex items-center justify-center text-lg sm:text-xl font-bold text-sky-600 mt-1';
+
+            setTimeout(() => speakGameTarget(), 250);
+        }
+
+        function renderGamePrompt() {
+            if (!state.gameTarget) return;
+            const hanzi = state.script === 'sc' ? state.gameTarget.sc : state.gameTarget.tc;
+            const roman = state.dialect === 'mandarin' ? state.gameTarget.pinyin : state.gameTarget.jyutping;
+
+            const hanziEl = document.getElementById('game-target-hanzi');
+            hanziEl.textContent = hanzi;
+            hanziEl.className = `text-4xl sm:text-5xl font-black text-slate-800 ${
+                state.script === 'sc' ? 'font-chinese-sc' : 'font-chinese-tc'
+            }`;
+            document.getElementById('game-target-roman').textContent = roman;
+        }
+
+        function speakGameTarget() {
+            if (!state.gameTarget) return;
+            const hanzi = state.script === 'sc' ? state.gameTarget.sc : state.gameTarget.tc;
+            speakChinese(hanzi);
+        }
+
+        function renderGameOptions() {
+            const grid = document.getElementById('game-options-grid');
+            grid.innerHTML = '';
+
+            state.gameOptions.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-chunky bg-white hover:bg-amber-50 rounded-3xl p-5 sm:p-7 shadow-lg border-4 border-slate-200 border-b-8 flex flex-col items-center justify-center gap-2 transition-colors';
+                btn.innerHTML = `
+                    <span class="text-6xl sm:text-7xl">${item.emoji}</span>
+                    <span class="text-lg sm:text-xl font-bold text-slate-600">${item.en}</span>
+                `;
+                btn.onclick = () => handleGameChoice(item, btn);
+                grid.appendChild(btn);
+            });
+        }
+
+        function handleGameChoice(chosenItem, btnElement) {
+            if (state.gameLocked) return;
+            const feedback = document.getElementById('game-feedback');
+
+            if (chosenItem.en === state.gameTarget.en) {
+                state.gameLocked = true;
+                btnElement.classList.remove('border-slate-200', 'bg-white');
+                btnElement.classList.add('border-emerald-500', 'bg-emerald-100');
+
+                feedback.textContent = '🎉 Yay! Great Job! +1 Star ⭐';
+                feedback.className = 'h-8 flex items-center justify-center text-lg sm:text-2xl font-bold text-emerald-600 mt-1 animate-pop';
+
+                playSoundEffect('success');
+                addStars(1);
+                spawnConfetti(30);
+                speakChinese(state.script === 'sc' ? '太棒了！' : '太棒了！');
+
+                setTimeout(() => {
+                    setupNewGameRound();
+                }, 1700);
+            } else {
+                btnElement.classList.add('border-rose-400', 'bg-rose-50', 'animate-wiggle');
+                feedback.textContent = 'Oops! Try again! 💪';
+                feedback.className = 'h-8 flex items-center justify-center text-lg sm:text-xl font-bold text-rose-500 mt-1';
+                playSoundEffect('tryAgain');
+                speakGameTarget();
+                setTimeout(() => {
+                    btnElement.classList.remove('border-rose-400', 'bg-rose-50', 'animate-wiggle');
+                }, 600);
+            }
+        }
+
+        /* =====================================================================
+           8. CHARACTER TRACING CANVAS LOGIC
+           ===================================================================== */
+        let canvas, ctx;
+        let isDrawing = false;
+
+        function initTraceCanvas() {
+            canvas = document.getElementById('trace-canvas');
+            ctx = canvas.getContext('2d');
+            renderTraceControls();
+            resizeTraceCanvas();
+
+            // Mouse events
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', drawMove);
+            window.addEventListener('mouseup', stopDraw);
+
+            // Touch events (for iPad / Phones)
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                startDraw(e.touches[0]);
+            }, { passive: false });
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                drawMove(e.touches[0]);
+            }, { passive: false });
+            canvas.addEventListener('touchend', stopDraw);
+
+            window.addEventListener('resize', () => {
+                if (state.mode === 'trace') resizeTraceCanvas();
+            });
+        }
+
+        function resizeTraceCanvas() {
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0) return;
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = Math.max(16, Math.floor(rect.width * 0.055));
+            ctx.strokeStyle = state.brushColor;
+        }
+
+        function getCanvasCoords(pointerEvent) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: pointerEvent.clientX - rect.left,
+                y: pointerEvent.clientY - rect.top
+            };
+        }
+
+        function startDraw(e) {
+            isDrawing = true;
+            const pos = getCanvasCoords(e);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+            // Draw single dot on tap
+            ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
+            ctx.stroke();
+        }
+
+        function drawMove(e) {
+            if (!isDrawing) return;
+            const pos = getCanvasCoords(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        }
+
+        function stopDraw() {
+            isDrawing = false;
+        }
+
+        function setBrushColor(hex) {
+            state.brushColor = hex;
+            if (ctx) ctx.strokeStyle = hex;
+            playSoundEffect('pop');
+        }
+
+        function clearTraceCanvas() {
+            if (!ctx || !canvas) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            playSoundEffect('pop');
+        }
+
+        function celebrateTracing() {
+            playSoundEffect('success');
+            addStars(1);
+            spawnConfetti(26);
+            speakTraceChar();
+        }
+
+        function renderTraceControls() {
+            const bar = document.getElementById('trace-char-bar');
+            bar.innerHTML = '';
+            TRACE_CHARS.forEach((item, idx) => {
+                const active = idx === state.traceIndex;
+                const btn = document.createElement('button');
+                btn.className = `btn-chunky w-11 h-11 sm:w-12 sm:h-12 rounded-2xl font-black text-xl sm:text-2xl shadow border-b-4 font-chinese-sc ${
+                    active
+                        ? 'bg-emerald-400 text-white border-emerald-600 scale-110'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
+                }`;
+                btn.textContent = item.char;
+                btn.onclick = () => {
+                    state.traceIndex = idx;
+                    clearTraceCanvas();
+                    renderTraceControls();
+                    speakTraceChar();
+                };
+                bar.appendChild(btn);
+            });
+
+            const current = TRACE_CHARS[state.traceIndex];
+            document.getElementById('trace-guide-char').textContent = current.char;
+            document.getElementById('trace-roman').textContent =
+                state.dialect === 'mandarin' ? current.pinyin : current.jyutping;
+            document.getElementById('trace-meaning').textContent = current.en;
+        }
+
+        function speakTraceChar() {
+            const current = TRACE_CHARS[state.traceIndex];
+            speakChinese(current.char);
+        }
+
+        /* =====================================================================
+           9. PARENT MODAL CONTROLS
+           ===================================================================== */
+        function openHostingModal() {
+            document.getElementById('hosting-modal').classList.remove('hidden');
+        }
+        function closeHostingModal() {
+            document.getElementById('hosting-modal').classList.add('hidden');
+        }
+
+        /* =====================================================================
+           10. INITIALIZE APP ON LOAD
+           ===================================================================== */
+        window.onload = function () {
+            renderCategoryBar();
+            renderFlashcard();
+            initTraceCanvas();
+        };
+    </script>
+</body>
+</html>
